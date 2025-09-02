@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Word Building Game</title>
+  <style>
+    :root{
+      --bg:#0f172a; /* slate-900 */
+      --panel:#111827ee; /* gray-900 */
+      --accent:#8b5cf6; /* violet-500 */
+      --accent-2:#22d3ee; /* cyan-400 */
+      --text:#e5e7eb; /* gray-200 */
+      --muted:#9ca3af; /* gray-400 */
+      --good:#10b981; /* emerald-500 */
+      --bad:#ef4444; /* red-500 */
+      --warn:#f59e0b; /* amber-500 */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 600px at 10% 10%, #1f2937, #0b1022 60%, #060914);
+      color:var(--text);
+      display:grid; place-items:center;
+    }
+    .app{width:min(980px, 92vw);}
+    .card{
+      background: linear-gradient(180deg, #0b1228, #090f24); border: 1px solid #243056; border-radius:24px; padding:24px; box-shadow: 0 20px 60px rgba(0,0,0,.35);
+    }
+    header{display:flex; gap:12px; align-items:center; justify-content:space-between; margin-bottom:16px}
+    h1{font-size: clamp(22px, 4vw, 34px); margin:0; letter-spacing:.3px}
+    .subtitle{color:var(--muted); font-size:14px}
+    .row{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+    .grow{flex:1}
+    .btn{appearance:none; border:1px solid #2c355f; background:#0b1228; color:var(--text); padding:10px 14px; border-radius:14px; cursor:pointer; font-weight:600; letter-spacing:.2px; transition:.2s transform, .2s background;
+    }
+    .btn:hover{transform: translateY(-1px); background:#0d1532}
+    .btn.primary{background: linear-gradient(90deg, var(--accent), var(--accent-2)); border: none}
+    .btn.ghost{background: transparent; border-color:#384169}
+    .pill{display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:999px; background:#0d1532; border:1px solid #2c355f; color:var(--muted)}
+    .stat{font-weight:700; color:#fff}
+
+    .board{display:grid; grid-template-columns: repeat(7, minmax(40px, 1fr)); gap:10px; margin:16px 0}
+    .tile{
+      aspect-ratio:1/1; display:grid; place-items:center; border-radius:14px; background:#0f193a; border:1px solid #2d3967; font-weight:900; font-size: clamp(18px, 4vw, 28px); user-select:none; cursor:pointer; position:relative;
+    }
+    .tile.used{opacity:.35}
+    .tile small{position:absolute; bottom:6px; right:8px; font-size:11px; color:var(--muted); font-weight:700}
+
+    .input{
+      display:flex; gap:10px; align-items:center; background:#0b1228; border:1px solid #2c355f; border-radius:16px; padding:10px; 
+    }
+    .input input{
+      flex:1; background:transparent; border:none; outline:none; color:#fff; font-size:20px; padding:8px 10px; font-weight:800; letter-spacing:1px; text-transform:uppercase;
+    }
+    .chips{display:flex; gap:8px; flex-wrap:wrap}
+    .chip{background: #0d1532; border:1px solid #2c355f; color:#cbd5e1; padding:6px 10px; border-radius:999px; font-size:12px}
+
+    .list{max-height:200px; overflow:auto; padding-right:4px}
+    .list ul{list-style:none; margin:0; padding:0; display:grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap:8px}
+    .list li{background:#0d1532; border:1px solid #2c355f; padding:8px 10px; border-radius:12px; font-weight:700; display:flex; align-items:center; justify-content:space-between}
+
+    .banner{margin:10px 0; font-size:14px}
+    .good{color:var(--good)}
+    .bad{color:var(--bad)}
+    .warn{color:var(--warn)}
+
+    .footer{display:flex; justify-content:space-between; align-items:center; color:var(--muted); margin-top:12px}
+
+    .progress{height:10px; width:100%; background:#0b1228; border:1px solid #2c355f; border-radius:999px; overflow:hidden}
+    .progress > div{height:100%; background:linear-gradient(90deg, var(--accent), var(--accent-2)); width:100%}
+
+    .small{font-size:12px; color:var(--muted)}
+
+    @media (max-width:560px){
+      .board{grid-template-columns: repeat(7, minmax(40px, 1fr));}
+      .list ul{grid-template-columns: repeat(2, minmax(120px, 1fr));}
+    }
+  </style>
+</head>
+<body>
+  <div class="app card">
+    <header>
+      <div>
+        <h1>Word Building Game</h1>
+        <div class="subtitle">Make valid words using the 7 letters. Score big before time runs out!</div>
+      </div>
+      <div class="row">
+        <span class="pill">⏱️ Time: <span class="stat" id="time">60</span>s</span>
+        <span class="pill">⭐ Score: <span class="stat" id="score">0</span></span>
+        <span class="pill">🏆 Best: <span class="stat" id="best">0</span></span>
+      </div>
+    </header>
+
+    <div class="chips" id="rules">
+      <span class="chip">Use each tile at most once</span>
+      <span class="chip">Words ≥ 3 letters</span>
+      <span class="chip">Must include a vowel (A, E, I, O, U, Y)</span>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <div class="input">
+      <input id="word" placeholder="Type or click tiles…" autocomplete="off" />
+      <button class="btn ghost" id="clearBtn" title="Clear">Clear</button>
+      <button class="btn" id="shuffleBtn" title="Shuffle tiles">Shuffle</button>
+      <button class="btn primary" id="submitBtn" title="Submit word">Submit</button>
+    </div>
+
+    <div class="banner" id="banner"></div>
+
+    <div class="row">
+      <div class="grow">
+        <div class="small">Found words</div>
+        <div class="list"><ul id="found"></ul></div>
+      </div>
+      <div class="grow">
+        <div class="small">Letter scores</div>
+        <div class="chips" id="scores"></div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="progress"><div id="bar"></div></div>
+      <div class="row">
+        <button class="btn ghost" id="newSet">New Letters</button>
+        <button class="btn" id="restart">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Utilities ---
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => document.querySelectorAll(sel);
+
+    const LETTER_SCORES = {A:1,B:3,C:3,D:2,E:1,F:4,G:2,H:4,I:1,J:8,K:5,L:1,M:3,N:1,O:1,P:3,Q:10,R:1,S:1,T:1,U:1,V:4,W:4,X:8,Y:2,Z:10};
+    const VOWELS = new Set(["A","E","I","O","U","Y"]);
+
+    const FREQ = {
+      A:8, B:2, C:3, D:4, E:12, F:2, G:2, H:2, I:7, J:1, K:1, L:4, M:2, N:6,
+      O:7, P:2, Q:1, R:6, S:6, T:9, U:3, V:1, W:1, X:1, Y:2, Z:1
+    };
+
+    function weightedRandomLetter(){
+      const bag = [];
+      for (const [ch, w] of Object.entries(FREQ)) bag.push(...Array(w).fill(ch));
+      return bag[Math.floor(Math.random()*bag.length)];
+    }
+
+    function generateSet(n=7){
+      let letters = [];
+      while (letters.length < n){
+        letters.push(weightedRandomLetter());
+      }
+      // ensure at least 2 vowels
+      if (letters.filter(l=>VOWELS.has(l)).length < 2){
+        const replaceIdxs = letters.map((v,i)=>[v,i]).filter(([v])=>!VOWELS.has(v)).slice(0,2).map(([,i])=>i);
+        replaceIdxs.forEach(i=>{ letters[i] = Array.from(VOWELS)[Math.floor(Math.random()*VOWELS.size)]; });
+      }
+      return letters;
+    }
+
+    function shuffle(arr){
+      for (let i=arr.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [arr[i],arr[j]]=[arr[j],arr[i]];
+      }
+      return arr;
+    }
+
+    function scoreWord(w){
+      return w.split('').reduce((s,ch)=>s+(LETTER_SCORES[ch]||0),0) + Math.max(0, w.length-3); // tiny length bonus
+    }
+
+    function counts(str){
+      const m = new Map();
+      for(const ch of str) m.set(ch, (m.get(ch)||0)+1);
+      return m;
+    }
+
+    function canForm(word, letters){
+      const pool = counts(letters.join(''));
+      for(const ch of word){
+        if(!pool.get(ch)) return false;
+        pool.set(ch, pool.get(ch)-1);
+      }
+      return true;
+    }
+
+    function hasVowel(word){
+      return word.split('').some(c=>VOWELS.has(c));
+    }
+
+    // --- Game State ---
+    let state = {
+      letters: generateSet(),
+      used: new Set(),
+      score: 0,
+      time: 60,
+      running: true,
+    };
+
+    // --- DOM Setup ---
+    function renderScores(){
+      const wrap = $('#scores');
+      wrap.innerHTML = '';
+      Object.entries(LETTER_SCORES).forEach(([ch,val])=>{
+        const el = document.createElement('span');
+        el.className='chip';
+        el.textContent = `${ch} = ${val}`;
+        wrap.appendChild(el);
+      });
+    }
+
+    function renderBoard(){
+      const board = $('#board');
+      board.innerHTML = '';
+      state.letters.forEach((ch, idx)=>{
+        const tile = document.createElement('button');
+        tile.className = 'tile';
+        tile.setAttribute('data-idx', idx);
+        tile.innerHTML = `${ch} <small>${LETTER_SCORES[ch]}</small>`;
+        tile.addEventListener('click', ()=>{
+          if(!state.running) return;
+          if(tile.classList.contains('used')) return;
+          $('#word').value += ch;
+          tile.classList.add('used');
+        });
+        board.appendChild(tile);
+      });
+    }
+
+    function clearSelection(){
+      $('#word').value = '';
+      $$('.tile.used').forEach(t=>t.classList.remove('used'));
+    }
+
+    function shuffleLetters(){
+      state.letters = shuffle([...state.letters]);
+      renderBoard();
+      clearSelection();
+    }
+
+    function banner(msg, type='warn'){
+      const el = $('#banner');
+      el.className = `banner ${type}`;
+      el.textContent = msg;
+      if(msg){
+        el.animate([{opacity:0},{opacity:1}],{duration:150,fill:'forwards'});
+      }
+    }
+
+    function addFound(word, points){
+      const li = document.createElement('li');
+      li.innerHTML = `<span>${word}</span><span>+${points}</span>`;
+      $('#found').prepend(li);
+    }
+
+    function submitWord(){
+      if(!state.running) return;
+      const raw = $('#word').value.toUpperCase().trim();
+      if(!raw){ banner('Type a word first', 'warn'); return; }
+
+      // validations
+      if(raw.length < 3){ banner('Word must be at least 3 letters', 'bad'); return; }
+      if(!hasVowel(raw)){ banner('Word must include a vowel (A,E,I,O,U,Y)', 'bad'); return; }
+      if(state.used.has(raw)){ banner('Already used this word', 'bad'); return; }
+      if(!canForm(raw, state.letters)){ banner('Use only the available tiles (each at most once)', 'bad'); return; }
+
+      const points = scoreWord(raw);
+      state.score += points;
+      state.used.add(raw);
+      $('#score').textContent = state.score;
+      addFound(raw, points);
+      banner(`Nice! +${points} points`, 'good');
+      clearSelection();
+      saveBest();
+    }
+
+    function newLetters(){
+      state.letters = generateSet();
+      state.used.clear();
+      $('#found').innerHTML = '';
+      clearSelection();
+      renderBoard();
+      banner('New letters generated', 'warn');
+    }
+
+    function saveBest(){
+      const best = Math.max(Number(localStorage.getItem('wb_best')||0), state.score);
+      localStorage.setItem('wb_best', best);
+      $('#best').textContent = best;
+    }
+
+    function loadBest(){
+      $('#best').textContent = Number(localStorage.getItem('wb_best')||0);
+    }
+
+    function restart(){
+      state = { letters: generateSet(), used:new Set(), score:0, time:60, running:true };
+      $('#score').textContent = 0;
+      $('#time').textContent = state.time;
+      $('#found').innerHTML = '';
+      clearSelection();
+      renderBoard();
+      banner('Game restarted – good luck!','warn');
+      startTimer(true);
+      saveBest();
+    }
+
+    // Timer
+    let timerId = null;
+    function startTimer(reset=false){
+      if(timerId) clearInterval(timerId);
+      if(reset) state.time = 60;
+      const bar = $('#bar');
+      const start = Date.now();
+      const total = state.time;
+      timerId = setInterval(()=>{
+        if(!state.running) return;
+        const elapsed = Math.floor((Date.now() - start)/1000);
+        const remain = Math.max(0, total - elapsed);
+        state.time = remain;
+        $('#time').textContent = remain;
+        const pct = (remain/60)*100;
+        bar.style.width = pct + '%';
+        if(remain <= 0){
+          clearInterval(timerId);
+          state.running = false;
+          banner(`Time! Final score: ${state.score}`, 'warn');
+          $$('#board .tile').forEach(t=>t.disabled=true);
+          $('#submitBtn').disabled = true;
+        }
+      }, 250);
+    }
+
+    // Keyboard interactions
+    function hookKeyboard(){
+      const input = $('#word');
+      input.addEventListener('keydown', (e)=>{
+        if(e.key === 'Enter'){ e.preventDefault(); submitWord(); }
+        if(e.key === 'Escape'){ e.preventDefault(); clearSelection(); }
+        if(/^[a-zA-Z]$/.test(e.key)){
+          // Allow typing but reflect usage by marking a matching available tile
+          const ch = e.key.toUpperCase();
+          const availableTile = Array.from($$('#board .tile:not(.used)')).find(t=>t.textContent.trim().startsWith(ch));
+          if(availableTile){ availableTile.classList.add('used'); }
+          else {
+            // prevent typing letters not in pool
+            e.preventDefault();
+            banner('That letter is not available', 'bad');
+          }
+        }
+        if(e.key === 'Backspace'){
+          // un-use the last used tile that matches the removed char
+          const val = input.value.toUpperCase();
+          const last = val.slice(-1);
+          setTimeout(()=>{
+            // after input updates
+            const toUnuse = Array.from($$('#board .tile.used')).reverse().find(t=>t.textContent.trim().startsWith(last));
+            if(toUnuse) toUnuse.classList.remove('used');
+          }, 0);
+        }
+      });
+    }
+
+    // Wire up UI
+    function init(){
+      renderScores();
+      renderBoard();
+      loadBest();
+      startTimer(true);
+      hookKeyboard();
+
+      $('#shuffleBtn').addEventListener('click', shuffleLetters);
+      $('#submitBtn').addEventListener('click', submitWord);
+      $('#clearBtn').addEventListener('click', clearSelection);
+      $('#newSet').addEventListener('click', newLetters);
+      $('#restart').addEventListener('click', restart);
+    }
+
+    init();
+  </script>
+</body>
+</html>
